@@ -1,0 +1,36 @@
+from collections.abc import Callable
+from typing import TypeVar
+
+from fastapi import APIRouter, HTTPException
+
+from app.schemas.dashboard import DashboardSnapshot, ResourceDiscovery
+from app.services.kubernetes_monitor import MonitorUnavailableError
+from app.services.monitor import MonitorProvider, get_monitor_provider
+
+router = APIRouter()
+ResponseT = TypeVar("ResponseT")
+
+
+def _read_from_monitor(operation: Callable[[MonitorProvider], ResponseT]) -> ResponseT:
+    monitor: MonitorProvider | None = None
+    try:
+        monitor = get_monitor_provider()
+        return operation(monitor)
+    except MonitorUnavailableError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Kubernetes API is unavailable; check cluster connectivity and read-only RBAC.",
+        ) from exc
+    finally:
+        if monitor is not None:
+            monitor.close()
+
+
+@router.get("", response_model=DashboardSnapshot)
+def read_dashboard() -> DashboardSnapshot:
+    return _read_from_monitor(lambda monitor: monitor.get_dashboard_snapshot())
+
+
+@router.get("/resources", response_model=ResourceDiscovery)
+def discover_cluster_resources() -> ResourceDiscovery:
+    return _read_from_monitor(lambda monitor: monitor.discover_resources())
