@@ -4,6 +4,8 @@ from typing import TypeVar
 from fastapi import APIRouter, HTTPException
 
 from app.schemas.dashboard import DashboardSnapshot, ResourceDiscovery
+from app.schemas.investigation import InvestigationResult
+from app.services.investigation import IncidentNotFoundError, InvestigationService
 from app.services.kubernetes_monitor import MonitorUnavailableError
 from app.services.monitor import MonitorProvider, get_monitor_provider
 
@@ -34,3 +36,12 @@ def read_dashboard() -> DashboardSnapshot:
 @router.get("/resources", response_model=ResourceDiscovery)
 def discover_cluster_resources() -> ResourceDiscovery:
     return _read_from_monitor(lambda monitor: monitor.discover_resources())
+
+
+@router.get("/incidents/{incident_id}/investigation", response_model=InvestigationResult)
+def investigate_incident(incident_id: str) -> InvestigationResult:
+    snapshot = _read_from_monitor(lambda monitor: monitor.get_dashboard_snapshot())
+    try:
+        return InvestigationService().investigate(snapshot, incident_id)
+    except IncidentNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Incident not found.") from exc

@@ -55,3 +55,26 @@ export type DashboardSnapshot = {
     occurred_at: string | null
   }[]
 }
+
+export type InvestigationResult = {
+  status: 'evidence_only' | 'analyzed'
+  provider: string | null
+  message: string
+  context: {
+    incident: DashboardSnapshot['incidents'][number]
+    cluster: DashboardSnapshot['cluster']
+    resource_source: DashboardSnapshot['resource_source']
+    metrics_status: DashboardSnapshot['metrics_status']
+    evidence: {
+      source: 'incident_rule' | 'workload' | 'pod' | 'event' | 'metric'
+      detail: string
+      occurred_at: string | null
+    }[]
+    limitations: string[]
+  }
+  analysis: {
+    summary: string
+    observations: string[]
+    suggested_checks: string[]
+  } | null
+}

@@ -108,8 +108,11 @@ npm run build
 | `GET` | `/healthz` | Liveness check |
 | `GET` | `/api/v1/dashboard` | Cluster summary, metrics when available, workloads, pod findings, incidents, and events |
 | `GET` | `/api/v1/dashboard/resources` | Discovered cluster, namespaces, workloads, pods, and events |
+| `GET` | `/api/v1/dashboard/incidents/{incident_id}/investigation` | Local incident evidence; AI provider is optional and disabled by default |
 
 The dashboard API response is validated with Pydantic schemas under `backend/app/schemas`. The Kubernetes adapter only invokes Kubernetes list operations. If cluster access fails, the API returns HTTP 503 with a generic connection/RBAC message; it does not fall back to mock data. Configure `KUBEPILOT_CLUSTER_SOURCE=mock` explicitly when you want mock data.
+
+`GET /api/v1/dashboard/incidents/{incident_id}/investigation` returns evidence collected locally for a selected incident, including matching workload, pod, event, and cluster-wide metric observations. No AI provider is enabled by default, so the endpoint reports an evidence-only result and does not send cluster data to an external service. Its provider interface is backend-neutral; logs are not yet collected.
 
 Without a configured and healthy Prometheus endpoint, CPU and memory utilization remain unavailable in live mode: the Kubernetes core API does not provide usage metrics. The dashboard shows an unavailable state instead of presenting mock or resource-request values as measurements.
 
