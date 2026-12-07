@@ -13,6 +13,18 @@ def assert_timeout(kwargs) -> None:
 
 
 class FakeCoreApi:
+    def read_namespaced_pod_log(self, **kwargs):
+        assert kwargs["name"] == "checkout-abc"
+        assert kwargs["namespace"] == "production"
+        assert kwargs["container"] == "checkout"
+        assert kwargs["previous"] is True
+        assert kwargs["tail_lines"] == 100
+        assert kwargs["limit_bytes"] == 20_000
+        assert kwargs["since_seconds"] == 900
+        assert kwargs["timestamps"] is True
+        assert kwargs["_request_timeout"] == 5
+        return "2026-12-07T22:00:00Z container restarted"
+
     def list_node(self, **kwargs):
         assert_timeout(kwargs)
         return resource(
@@ -53,6 +65,7 @@ class FakeCoreApi:
                         phase="Running",
                         container_statuses=[
                             resource(
+                                name="checkout",
                                 ready=False,
                                 restart_count=4,
                                 state=resource(waiting=resource(reason="CrashLoopBackOff")),
@@ -146,6 +159,7 @@ def test_kubernetes_discovery_maps_read_only_cluster_resources() -> None:
     assert resources.workloads[0].cpu_millicores is None
     assert resources.pods[0].status == "crash_loop_back_off"
     assert resources.pods[0].restarts == 4
+    assert resources.pods[0].restarted_container_names == ["checkout"]
     assert resources.pods[1].status == "pending"
     assert resources.pods[1].status_reason == "Unschedulable"
     assert resources.workloads[1].desired_replicas == 0
@@ -158,3 +172,19 @@ def test_kubernetes_discovery_maps_read_only_cluster_resources() -> None:
     assert dashboard.active_incidents == 1
     assert dashboard.incidents[0].severity == "critical"
     assert any("BackOff" in item for item in dashboard.incidents[0].evidence)
+
+
+def test_kubernetes_monitor_reads_bounded_previous_container_logs() -> None:
+    monitor = KubernetesMonitor(core_api=FakeCoreApi(), apps_api=FakeAppsApi())
+
+    content = monitor.get_pod_log(
+        namespace="production",
+        pod_name="checkout-abc",
+        container_name="checkout",
+        previous=True,
+        tail_lines=100,
+        limit_bytes=20_000,
+        since_seconds=900,
+    )
+
+    assert content == "2026-12-07T22:00:00Z container restarted"

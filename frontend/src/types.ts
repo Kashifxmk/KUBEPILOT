@@ -71,10 +71,29 @@ export type InvestigationResult = {
       occurred_at: string | null
     }[]
     limitations: string[]
+    related_pods: (DashboardSnapshot['pods'][number] & {
+      container_names: string[]
+      restarted_container_names: string[]
+    })[]
   }
   analysis: {
     summary: string
     observations: string[]
     suggested_checks: string[]
   } | null
+}
+
+export type IncidentLogsResult = {
+  status: 'available' | 'empty' | 'unavailable'
+  message: string
+  logs: {
+    pod_name: string
+    container_name: string
+    previous: boolean
+    content: string
+  }[]
+  truncated: boolean
+  tail_lines_per_container: number
+  max_bytes_per_container: number
+  lookback_seconds: number
 }

@@ -33,6 +33,8 @@ class PodSummary(BaseModel):
     status: PodStatus
     ready_containers: int
     total_containers: int
+    container_names: list[str] = Field(default_factory=list)
+    restarted_container_names: list[str] = Field(default_factory=list)
     restarts: int
     node_name: str | None
     status_reason: str | None

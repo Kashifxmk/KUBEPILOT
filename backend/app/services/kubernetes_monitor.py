@@ -18,15 +18,13 @@ from app.schemas.dashboard import (
     WorkloadSummary,
 )
 from app.services.incident_detection import IncidentDetectionService
+from app.services.monitor import MonitorUnavailableError
 from app.services.prometheus_metrics import PrometheusMetricsCollector
 
 logger = logging.getLogger(__name__)
 REQUEST_TIMEOUT = 10
+LOG_REQUEST_TIMEOUT = 5
 EVENT_LIMIT = 200
-
-
-class MonitorUnavailableError(Exception):
-    pass
 
 
 class KubernetesMonitor:
@@ -121,6 +119,33 @@ class KubernetesMonitor:
             incidents=incidents,
             events=resources.events,
         )
+
+    def get_pod_log(
+        self,
+        namespace: str,
+        pod_name: str,
+        container_name: str,
+        previous: bool,
+        tail_lines: int,
+        limit_bytes: int,
+        since_seconds: int,
+    ) -> str:
+        try:
+            log_content = self._core_api.read_namespaced_pod_log(
+                name=pod_name,
+                namespace=namespace,
+                container=container_name,
+                previous=previous,
+                tail_lines=tail_lines,
+                limit_bytes=limit_bytes,
+                since_seconds=since_seconds,
+                timestamps=True,
+                _request_timeout=LOG_REQUEST_TIMEOUT,
+            )
+        except (ApiException, HTTPError) as exc:
+            logger.warning("Kubernetes pod log retrieval failed (%s)", type(exc).__name__)
+            raise MonitorUnavailableError("Unable to read Kubernetes pod logs") from exc
+        return log_content or ""
 
     def close(self) -> None:
         if self._api_client is not None:
@@ -224,6 +249,12 @@ class KubernetesMonitor:
             status=status,
             ready_containers=sum(bool(container.ready) for container in container_statuses),
             total_containers=len(containers),
+            container_names=[container.name for container in containers if container.name],
+            restarted_container_names=[
+                container.name
+                for container in container_statuses
+                if container.name and (container.restart_count or 0) > 0
+            ],
             restarts=sum(container.restart_count or 0 for container in container_statuses),
             node_name=getattr(item.spec, "node_name", None),
             status_reason=(

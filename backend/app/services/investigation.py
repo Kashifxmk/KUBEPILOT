@@ -38,7 +38,7 @@ class InvestigationService:
             for detail in incident.evidence
         ]
         limitations: list[str] = [
-            "Cluster logs are not collected by the current API and are not included.",
+            "Logs are fetched separately and only when requested; they are not included in this evidence response.",
         ]
 
         if workload is not None:
@@ -123,6 +123,7 @@ class InvestigationService:
             cluster=snapshot.cluster,
             resource_source=snapshot.resource_source,
             metrics_status=snapshot.metrics_status,
+            related_pods=matching_pods,
             evidence=evidence,
             limitations=limitations,
         )

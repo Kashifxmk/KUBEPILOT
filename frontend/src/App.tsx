@@ -40,7 +40,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import type { DashboardSnapshot, InvestigationResult } from './types'
+import type { DashboardSnapshot, IncidentLogsResult, InvestigationResult } from './types'
 
 const API_URL = import.meta.env.VITE_API_URL ?? ''
 
@@ -56,6 +56,9 @@ function App() {
   const [investigation, setInvestigation] = useState<InvestigationResult | null>(null)
   const [investigationLoading, setInvestigationLoading] = useState(false)
   const [investigationError, setInvestigationError] = useState('')
+  const [incidentLogs, setIncidentLogs] = useState<IncidentLogsResult | null>(null)
+  const [logsLoading, setLogsLoading] = useState(false)
+  const [logsError, setLogsError] = useState('')
 
   const showDialog = (title: string, description: string, content: DialogContent = 'generic') => {
     setDialog({ title, description, content })
@@ -70,12 +73,16 @@ function App() {
   const openAssistant = () => {
     setInvestigation(null)
     setInvestigationError('')
+    setIncidentLogs(null)
+    setLogsError('')
     showDialog('Investigate an incident', 'Review current cluster evidence. No data is sent to an AI service.', 'assistant')
   }
 
   const investigateIncident = async (incidentId: string) => {
     setInvestigation(null)
     setInvestigationError('')
+    setIncidentLogs(null)
+    setLogsError('')
     setInvestigationLoading(true)
     try {
       const response = await fetch(
@@ -87,6 +94,23 @@ function App() {
       setInvestigationError(cause instanceof Error ? cause.message : 'Unable to load incident evidence')
     } finally {
       setInvestigationLoading(false)
+    }
+  }
+
+  const loadIncidentLogs = async (incidentId: string) => {
+    setIncidentLogs(null)
+    setLogsError('')
+    setLogsLoading(true)
+    try {
+      const response = await fetch(
+        `${API_URL}/api/v1/dashboard/incidents/${encodeURIComponent(incidentId)}/logs`,
+      )
+      if (!response.ok) throw new Error(`Incident logs API returned ${response.status}`)
+      setIncidentLogs(await response.json() as IncidentLogsResult)
+    } catch (cause: unknown) {
+      setLogsError(cause instanceof Error ? cause.message : 'Unable to load incident logs')
+    } finally {
+      setLogsLoading(false)
     }
   }
 
@@ -443,6 +467,25 @@ function App() {
                       ))}
                       {investigation.context.evidence.length === 0 && <li>No workload, pod, event, or metric evidence was returned.</li>}
                     </ul>
+                    <div className="logs-action">
+                      <div><strong>Recent pod logs</strong><small>Fetched locally only when requested.</small></div>
+                      <button className="text-button" disabled={logsLoading} onClick={() => void loadIncidentLogs(investigation.context.incident.id)}>
+                        {logsLoading ? 'Loading…' : incidentLogs ? 'Reload logs' : 'Load logs'}
+                      </button>
+                    </div>
+                    {logsError && <p className="investigation-error" role="alert">{logsError}</p>}
+                    {incidentLogs && (
+                      <div className="incident-logs">
+                        <p>{incidentLogs.message}</p>
+                        <small>Up to {incidentLogs.tail_lines_per_container} lines / {Math.round(incidentLogs.max_bytes_per_container / 1000)} KB per container · last {Math.round(incidentLogs.lookback_seconds / 60)} minutes{incidentLogs.truncated ? ' · output capped' : ''}</small>
+                        {incidentLogs.logs.map((log, index) => (
+                          <section key={`${log.pod_name}-${log.container_name}-${index}`}>
+                            <h4>{log.pod_name} · {log.container_name}{log.previous ? ' · previous container' : ''}</h4>
+                            <pre>{log.content}</pre>
+                          </section>
+                        ))}
+                      </div>
+                    )}
                     <h3 className="investigation-section-title">Limitations</h3>
                     <ul className="investigation-limitations">
                       {investigation.context.limitations.map((limitation) => <li key={limitation}>{limitation}</li>)}

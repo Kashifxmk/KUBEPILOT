@@ -8,6 +8,10 @@ from app.services.mock_monitor import (
 )
 
 
+class MonitorUnavailableError(Exception):
+    pass
+
+
 class MonitorProvider(Protocol):
     def get_dashboard_snapshot(self) -> DashboardSnapshot: ...
 

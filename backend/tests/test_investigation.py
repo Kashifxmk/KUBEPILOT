@@ -24,7 +24,7 @@ def test_investigation_returns_local_evidence_without_an_ai_provider() -> None:
         item["source"] == "event" and "BackOff" in item["detail"]
         for item in payload["context"]["evidence"]
     )
-    assert any("Cluster logs are not collected" in item for item in payload["context"]["limitations"])
+    assert any("Logs are fetched separately" in item for item in payload["context"]["limitations"])
     assert payload["analysis"] is None
 
 

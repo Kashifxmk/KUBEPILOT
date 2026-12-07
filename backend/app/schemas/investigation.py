@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from app.schemas.dashboard import ClusterSummary, IncidentSummary
+from app.schemas.dashboard import ClusterSummary, IncidentSummary, PodSummary
 
 
 class InvestigationEvidence(BaseModel):
@@ -17,6 +17,7 @@ class InvestigationContext(BaseModel):
     cluster: ClusterSummary
     resource_source: Literal["mock", "kubernetes"]
     metrics_status: Literal["available", "unavailable", "not_configured"]
+    related_pods: list[PodSummary]
     evidence: list[InvestigationEvidence]
     limitations: list[str]
 

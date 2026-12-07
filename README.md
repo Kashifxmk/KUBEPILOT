@@ -77,7 +77,7 @@ kubectl create namespace kubepilot
 kubectl apply -f deploy/rbac/kubepilot-reader.yaml
 ```
 
-The ClusterRole can list and get nodes, namespaces, pods, events, deployments, and StatefulSets. It does not grant write access or access to Kubernetes Secrets. For an in-cluster deployment, configure the workload to use the `kubepilot-reader` ServiceAccount.
+The ClusterRole can list and get nodes, namespaces, pods, events, deployments, and StatefulSets, and can get pod logs. It does not grant write access or access to Kubernetes Secrets. For an in-cluster deployment, configure the workload to use the `kubepilot-reader` ServiceAccount.
 
 ## Metrics and incident findings
 
@@ -109,10 +109,13 @@ npm run build
 | `GET` | `/api/v1/dashboard` | Cluster summary, metrics when available, workloads, pod findings, incidents, and events |
 | `GET` | `/api/v1/dashboard/resources` | Discovered cluster, namespaces, workloads, pods, and events |
 | `GET` | `/api/v1/dashboard/incidents/{incident_id}/investigation` | Local incident evidence; AI provider is optional and disabled by default |
+| `GET` | `/api/v1/dashboard/incidents/{incident_id}/logs` | On-demand, bounded logs for incident-related pods |
 
 The dashboard API response is validated with Pydantic schemas under `backend/app/schemas`. The Kubernetes adapter only invokes Kubernetes list operations. If cluster access fails, the API returns HTTP 503 with a generic connection/RBAC message; it does not fall back to mock data. Configure `KUBEPILOT_CLUSTER_SOURCE=mock` explicitly when you want mock data.
 
-`GET /api/v1/dashboard/incidents/{incident_id}/investigation` returns evidence collected locally for a selected incident, including matching workload, pod, event, and cluster-wide metric observations. No AI provider is enabled by default, so the endpoint reports an evidence-only result and does not send cluster data to an external service. Its provider interface is backend-neutral; logs are not yet collected.
+`GET /api/v1/dashboard/incidents/{incident_id}/investigation` returns evidence collected locally for a selected incident, including matching workload, pod, event, and cluster-wide metric observations. No AI provider is enabled by default, so the endpoint reports an evidence-only result and does not send cluster data to an external service. Its provider interface is backend-neutral.
+
+Logs are fetched only after a user requests them for an incident, and only for its related pods. Kubernetes log requests are read-only, limited to the last 100 lines from the preceding 15 minutes, 20,000 bytes per container, at most three pods and two containers per pod, with an 80,000-character total response cap. The read-only ClusterRole grants only `get` on the `pods/log` subresource; mock mode reports logs unavailable instead of creating fake log content. Logs are returned in the API/UI response and are not persisted or sent to an AI service.
 
 Without a configured and healthy Prometheus endpoint, CPU and memory utilization remain unavailable in live mode: the Kubernetes core API does not provide usage metrics. The dashboard shows an unavailable state instead of presenting mock or resource-request values as measurements.
 
